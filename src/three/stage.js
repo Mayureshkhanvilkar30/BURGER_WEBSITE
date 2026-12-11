@@ -22,7 +22,9 @@ export async function createStage(root, layerData, onProgress) {
   const renderer = new THREE.WebGLRenderer({ canvas: $('.scene'), antialias: true, alpha: true, powerPreference: 'high-performance' });
   const small = Math.min(innerWidth, innerHeight) < 600;
   const scene = new THREE.Scene();
-  const studio = setupStudio(renderer, scene, small ? 1024 : 2048);
+  const studio = setupStudio(renderer, scene, small ? 1024 : 1536);
+  renderer.shadowMap.autoUpdate = false;
+  let tickNo = 0;
   const cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 80);
   const burger = new THREE.Group();
   scene.add(burger);
@@ -144,6 +146,7 @@ export async function createStage(root, layerData, onProgress) {
     studio.aim(mix(0, focusY, focusing), mix(2.1, focusing > 0.5 ? 2.6 : 4.3, smooth(0, 0.6, spread)));
 
     ground.material.opacity = 0.7 * (1 - smooth(0, 0.15, spread)) * smooth(0.2, 0.9, age);
+    if ((tickNo = (tickNo + 1) % 2) === 0 || !born) renderer.shadowMap.needsUpdate = true; // shadows at half rate: not visible, much lighter
     renderer.render(scene, cam);
 
     // orange disc: a plate behind the burger, zooming out to fill the screen during the story

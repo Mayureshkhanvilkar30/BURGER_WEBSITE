@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 const LAYERS = ['top', 'lettuce', 'tomato', 'onion', 'pickle', 'cheese', 'patty', 'base'];
 
-// Stacks a burger from the base up while the photo layers load
+// Stacks a burger from the base up while the 3D parts are being built
 export default function Loader({ done, total, ready }) {
   const [gone, setGone] = useState(false);
   useEffect(() => {

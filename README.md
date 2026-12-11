@@ -10,7 +10,9 @@ React + Vite + Three.js. The result is a fully static site.
 | --- | --- |
 | Menu, prices, reviews, phone, WhatsApp, social links, "How we make it" text | `src/data/site.js` |
 | Colours, fonts, layout | `src/styles.css` |
-| Burger photo layers | `src/assets/burger/` (placed in 3D by `src/three/photoBurger.js`) |
+| 3D burger: shape of each part | `src/three/burger.js` |
+| Photo textures on the 3D parts | `src/assets/skin/` |
+| Lighting | `src/three/studio.js` |
 | Menu, combo and gallery photos | `public/img/` (keep the same file names to swap in your own) |
 | Scroll timing, camera, zoom | `src/three/stage.js` |
 | Fade, parallax, zoom on normal sections | `src/hooks/useScrollFx.js` |
@@ -21,7 +23,12 @@ All food photos are CC0 (free for commercial use, no credit required). They are 
 
 | File | Source |
 | --- | --- |
-| `src/assets/burger/*`, `menu-special`, `combo`, `burger` | rawpixel 5926865 |
+| `menu-special`, `combo`, `burger` | rawpixel 5926865 |
+| 3D bun crust and lettuce leaf | WordPress Photo Directory 866a14276f |
+| 3D bread inside, tomato | rawpixel / Unsplash ingredients board |
+| 3D patty | rawpixel 5905938 (top), 5926865 (side) |
+| 3D pickles | Wikimedia Commons, "Claussen pickles" |
+| 3D onion, tomato edge | rawpixel 5926865 |
 | `menu-double` | rawpixel 5927745 |
 | `menu-bbq` | rawpixel 5968248 |
 | `menu-crispy` | StockSnap V4YOLPZM4X |
@@ -30,4 +37,3 @@ All food photos are CC0 (free for commercial use, no credit required). They are 
 | `social-3` / `social-4` | rawpixel 3283018 / StockSnap BN2YAQSIU1 |
 | `bit-*` | rawpixel, CC0 |
 
-`tools/cut-layers.mjs` is the script that cut the main burger photo into its eight layers. The cut points are traced by hand for that one photo.
