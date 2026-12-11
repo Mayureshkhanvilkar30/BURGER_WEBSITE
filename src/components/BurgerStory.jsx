@@ -59,7 +59,7 @@ export default function BurgerStory({ layers, stageRef, onProgress, onReady }) {
 
         <div className="hero-sub"><p>Delicious burgers,{' '}<br />made fresh</p></div>
         <div className="hero-cta"><a className="btn" href="#menu">Order now <Icon name="arrow" /></a></div>
-        <p className="hint"><i />Scroll to open the burger</p>
+        <p className="hint"><i />Scroll to open, drag to turn</p>
 
         <div className="open-line">
           <h2>Let's open{' '}<br />it up</h2>

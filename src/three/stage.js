@@ -1,7 +1,8 @@
-// The scroll-driven burger: real photo layers placed in 3D space. React mounts the markup, this moves it every frame
+// The scroll-driven burger: real 3D parts with photo textures. React mounts the markup, this moves it every frame
 // (writing styles directly, because re-rendering React 60 times a second would be slow).
 import * as THREE from 'three';
-import { LAYERS, loadBurger, softShadowTexture } from './photoBurger.js';
+import { BOTTOM, LAYERS, closed, loadBurger } from './burger.js';
+import { setupStudio, softShadowTexture } from './studio.js';
 import { calm, clamp, mix, smooth } from '../lib/util.js';
 
 // Timeline, measured in screen-heights scrolled
@@ -10,8 +11,7 @@ const T0 = 2.15;          // first layer is in focus
 const S = 0.85;           // scroll per layer
 const TE = T0 + N * S;    // last layer done
 const TC = TE + 1.25;     // burger closed again, "Explore" showing
-const BOTTOM = LAYERS[N - 1].y - LAYERS[N - 1].h / 2; // where the burger stands
-const GAP = 0.56, FOV = 26, TAN = 2 * Math.tan((FOV * Math.PI) / 360);
+const GAP = 0.66, FOV = 26, TAN = 2 * Math.tan((FOV * Math.PI) / 360);
 
 // where to scroll (in screen-heights) to land on a layer
 export const stepScroll = (i) => T0 + (i + 0.5) * S;
@@ -21,14 +21,14 @@ export async function createStage(root, layerData, onProgress) {
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const renderer = new THREE.WebGLRenderer({ canvas: $('.scene'), antialias: true, alpha: true, powerPreference: 'high-performance' });
   const small = Math.min(innerWidth, innerHeight) < 600;
-  renderer.toneMapping = THREE.NoToneMapping; // photos already have their final colours
   const scene = new THREE.Scene();
+  const studio = setupStudio(renderer, scene, small ? 1024 : 2048);
   const cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 80);
   const burger = new THREE.Group();
   scene.add(burger);
-  const { layers, whole } = await loadBurger(renderer, onProgress);
-  burger.add(whole, ...layers);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.5), new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, toneMapped: false }));
+  const layers = await loadBurger(renderer, onProgress, small ? 0.6 : 0.75);
+  burger.add(...layers);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.3), new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, toneMapped: false }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = BOTTOM - 0.005; scene.add(ground);
   await document.fonts.ready;
 
@@ -43,6 +43,12 @@ export async function createStage(root, layerData, onProgress) {
   const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   const onMove = (e) => { mouse.x = e.clientX / innerWidth - 0.5; mouse.y = e.clientY / innerHeight - 0.5; };
   if (!calm && matchMedia('(hover:hover)').matches) addEventListener('pointermove', onMove);
+  // drag sideways to turn the burger; it keeps a little momentum, then drifts on by itself
+  const spin = { a: 0, v: 0, id: null, x: 0 };
+  const grab = (e) => { if (e.button || e.target.closest('a,button,.step-b')) return; spin.id = e.pointerId; spin.x = e.clientX; spin.v = 0; root.classList.add('grab'); };
+  const drag = (e) => { if (e.pointerId !== spin.id) return; const d = (e.clientX - spin.x) * 0.008; spin.x = e.clientX; spin.a += d; spin.v = d * 60; };
+  const drop = (e) => { if (e.pointerId === spin.id) { spin.id = null; root.classList.remove('grab'); } };
+  root.addEventListener('pointerdown', grab); addEventListener('pointermove', drag); addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 
   let vw = 0, vh = 0, portrait = false, cardX = [], poses, fit;
   st.resize = () => {
@@ -52,15 +58,15 @@ export async function createStage(root, layerData, onProgress) {
     cardX = el.steps.map((s) => s.querySelector('.step-b').offsetLeft);
     // p = pixels per burger-unit, x/y = where the burger sits on screen, tilt = how far we look down on it
     poses = portrait ? {
-      hero: { p: Math.min(vw * 0.315, vh * 0.19), x: 0.5, y: 0.53, tilt: 0.03 },
-      full: { p: (vh * 0.66) / 6.1, x: 0.5, y: 0.43, tilt: 0.02 },
-      focus: { p: 0, x: 0.5, y: 0.29, tilt: 0.03 },
-      end: { p: Math.min(vw * 0.3, vh * 0.19), x: 0.5, y: 0.4, tilt: 0.03 },
+      hero: { p: Math.min(vw * 0.315, vh * 0.19), x: 0.5, y: 0.53, tilt: 0.13 },
+      full: { p: (vh * 0.66) / 7, x: 0.5, y: 0.43, tilt: 0.2 },
+      focus: { p: 0, x: 0.5, y: 0.29, tilt: 0.34 },
+      end: { p: Math.min(vw * 0.3, vh * 0.19), x: 0.5, y: 0.4, tilt: 0.16 },
     } : {
-      hero: { p: Math.min(vw * 0.162, vh * 0.285), x: 0.565, y: 0.55, tilt: 0.03 },
-      full: { p: (vh * 0.8) / 6.1, x: 0.55, y: 0.555, tilt: 0.02 },
-      focus: { p: 0, x: 0.487, y: 0.5, tilt: 0.03 },
-      end: { p: Math.min(vw * 0.15, vh * 0.215), x: 0.5, y: 0.385, tilt: 0.03 },
+      hero: { p: Math.min(vw * 0.162, vh * 0.285), x: 0.565, y: 0.56, tilt: 0.13 },
+      full: { p: (vh * 0.8) / 7, x: 0.55, y: 0.555, tilt: 0.2 },
+      focus: { p: 0, x: 0.487, y: 0.5, tilt: 0.34 },
+      end: { p: Math.min(vw * 0.15, vh * 0.215), x: 0.5, y: 0.385, tilt: 0.16 },
     };
     // in focus, every ingredient is sized to fill the same space
     fit = LAYERS.map((l) => (portrait ? Math.min((vw * 0.86) / l.w, vh * 0.2) : Math.min((vw * 0.355) / l.w, vh * 0.36)));
@@ -74,7 +80,7 @@ export async function createStage(root, layerData, onProgress) {
     e.style.visibility = o < 0.01 ? 'hidden' : 'visible';
     e.style.transform = `translate3d(0,${y.toFixed(1)}px,0) ${extra}`;
   };
-  st.dispose = () => { removeEventListener('pointermove', onMove); renderer.dispose(); };
+  st.dispose = () => { removeEventListener('pointermove', onMove); root.removeEventListener('pointerdown', grab); removeEventListener('pointermove', drag); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop); renderer.dispose(); };
   st.start = () => { born = performance.now(); };
 
   st.frame = (now) => {
@@ -104,20 +110,17 @@ export async function createStage(root, layerData, onProgress) {
     const s = clamp((t - T0) / S, 0, N - 0.001), si = Math.floor(s), sf = s - si;
     const f = clamp(si + (sf > 0.5 ? smooth(0.8, 1.2, sf) : si > 0 ? smooth(-0.2, 0.2, sf) - 1 : 0), 0, N - 1);
 
-    // closed burger = the original photo in one piece; it hands over to the layers as they start to part
-    const landed = age > 1.5, solid = landed ? 1 - smooth(0.004, 0.05, spread) : 0, closed = solid === 1;
-    whole.visible = solid > 0 || !born;
-    whole.material.opacity = solid;
+    closed.value = age > 1.2 ? 1 - smooth(0, 0.35, spread) : 0;
 
     layers.forEach((g, i) => {
       const near = Math.max(0, 1 - Math.abs(i - f)) * focusing;
-      const push = clamp((f - i) * 1.4, -1, 1) * 0.2 * focusing; // clear some air around the layer in focus
+      const push = clamp((f - i) * 1.4, -1, 1) * 0.5 * focusing; // clear some air around the layer in focus
       const a = age - 0.15 - (N - 1 - i) * 0.085, fall = a < 0 ? 1 : Math.exp(-a * 5.2) * Math.abs(Math.cos(a * 7.5));
       ys[i] = LAYERS[i].y + ((N - 1) / 2 - i) * GAP * spread + push;
       g.position.y = ys[i] + fall * (2.2 + (N - i) * 0.35);
-      g.visible = (a >= 0 && !closed) || !born; // visible before start so shaders compile behind the loader
+      g.visible = a >= 0 || !born; // visible before start so shaders compile behind the loader
       g.scale.setScalar(1 + near * 0.06);
-      g.rotation.y = near * (sf - 0.5) * 0.7 + (calm ? 0 : spread * 0.12 * Math.sin(now * 0.0005 + i));
+      g.rotation.y = near * (sf - 0.5) * 0.9;
       g.rotation.z = calm ? 0 : spread * (1 - near) * 0.035 * Math.sin(now * 0.0007 + i * 1.7);
     });
 
@@ -136,9 +139,11 @@ export async function createStage(root, layerData, onProgress) {
     cam.lookAt(0, lookY, 0);
     cam.aspect = vw / vh; cam.near = Math.max(0.1, dist - 8); cam.far = dist + 10;
     cam.setViewOffset(vw, vh, vw * (0.5 - pose.x), vh * (0.5 - pose.y), vw, vh);
-    burger.rotation.y = calm ? 0 : Math.sin(now * 0.0006) * 0.07 * (1 - focusing);
+    if (spin.id === null) { spin.a += (spin.v + (calm ? 0 : 0.16)) * dt; spin.v *= Math.exp(-dt * 2.6); }
+    burger.rotation.y = spin.a;
+    studio.aim(mix(0, focusY, focusing), mix(2.1, focusing > 0.5 ? 2.6 : 4.3, smooth(0, 0.6, spread)));
 
-    ground.material.opacity = 0.62 * (1 - smooth(0, 0.15, spread)) * smooth(0.2, 0.9, age);
+    ground.material.opacity = 0.7 * (1 - smooth(0, 0.15, spread)) * smooth(0.2, 0.9, age);
     renderer.render(scene, cam);
 
     // orange disc: a plate behind the burger, zooming out to fill the screen during the story
